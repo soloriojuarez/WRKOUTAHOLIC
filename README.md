@@ -1,16 +1,41 @@
-# Workout Analytics Tracker
+# WRKOUTAHOLIC
 
-An interactive workout tracker built to go beyond just simple logging — every screen
-is backed by real analysis of the underlying data, not just a table of numbers.
-Built as a portfolio project to demonstrate applied data analysis: SQL schema
-design, Python/Pandas data processing, and dashboard delivery.
+**No paywalls. Just p-values.** A workout tracker where the analytics are the point:
+every chart is computed live from a SQL database, and every trend claim comes with a
+p-value. Built as a portfolio project to demonstrate applied data analysis: SQL schema
+design, Python/Pandas data processing, statistical inference, and dashboard delivery.
+
+**[▶ Try the live demo](https://wrkoutaholic.streamlit.app)**. It's on free hosting, so if
+you see a "Zzzz" page, click *Yes, get this app back up!* and give it about 30 seconds.
+
+![Analytics tab: estimated 1RM trend, training volume, and automatic insights for Bench Press](docs/analytics.png)
+
+## Highlights
+
+- **SQL:** 3-table relational schema with foreign keys; `LAG`, `RANK`, and a 3-session
+  moving average (`ROWS BETWEEN`) computed natively in SQLite, not pandas
+- **Statistics:** OLS trend on estimated 1RM with a p-value and 95% confidence interval,
+  plus a Welch's t-test across rep ranges, explicitly labeled as observational
+- **Algorithm:** a greedy priority-queue (`heapq`) recommender that schedules the most
+  under-trained muscle group first
+- **Documentation:** a metrics dictionary giving the definition and limitations of every
+  derived number
+- **Tested:** 11 unit tests covering the recommender and the statistical inference
+
+## Results on the sample data
+
+The demo ships with 3 months of generated training data (52 sessions, 729 sets,
+16 exercises). For example, Bench Press estimated 1RM climbs **+1.92 lbs per session
+(p = 0.014, 95% CI +0.50 to +3.33)**, a statistically significant upward trend, while
+Barbell Row trends down (p = 0.006) and gets a plateau flag with a deload suggestion.
+
+![Stats Lab: regression slope, p-value, and 95% confidence interval for the Bench Press trend](docs/stats-lab.png)
 
 ## Why this project
 
-Most workout trackers log sets and lock analytics behind a paid
-tier. This project does the opposite: analytics and insights are the point,
-computed live from a relational database, and the exercise library includes
-niche movements that mainstream apps don't cover.
+Most workout trackers log sets and lock analytics behind a paid tier. This project does
+the opposite: analytics and insights are the point, computed live from a relational
+database.
 
 ## Tech stack
 
@@ -19,13 +44,14 @@ niche movements that mainstream apps don't cover.
 | Database | SQLite | Relational schema: `exercises`, `workouts`, `sets` with foreign keys |
 | Data access | Python (`sqlite3`) | Parameterized queries, multi-table JOINs |
 | Analysis | Pandas / NumPy | Aggregation, estimated 1RM (Epley formula), linear regression trend detection |
+| Statistical inference | SciPy | Hypothesis testing (Welch's t-test), regression p-values/confidence intervals |
 | Dashboard | Streamlit | Interactive web UI, no separate frontend framework needed |
 | Charts | Plotly | Interactive line/bar charts |
-| Statistical inference | SciPy | Hypothesis testing (Welch's t-test), regression p-values/confidence intervals |
+| Testing | `unittest` | 11 tests for the recommender and inference modules |
 
 ## Features
 
-- **Log workouts** against a real exercise catalog 
+- **Log workouts** against a real exercise catalog
 - **History view** via a full SQL JOIN across all three tables
 - **Analytics tab**, including:
   - Estimated 1-rep-max trend per exercise (Epley formula)
@@ -56,26 +82,45 @@ documentation a data team expects alongside the numbers themselves.
 | **Trend significance** | p-value and 95% CI on the regression slope (`scipy.stats.linregress`) | Assumes independent, identically distributed residuals; small-N sessions widen the CI a lot |
 | **Plateau flag** | True if no new best-set PR in the last 4 sessions | Fixed lookback window (4) isn't tuned per exercise or training experience level |
 | **Muscle group deficit** | `target% - actual%`, where target is an equal share across every muscle group in the catalog | Equal-share is a simplifying assumption - real programming often intentionally weights legs/back higher than arms |
-| **Rep-range comparison p-value** | Welch's two-sample t-test on est. 1RM, low-rep (<=6) vs. high-rep (>=8) sets | **Observational, not randomized** - rep range is confounded with training time, so significance shows association, not causation |
+| **Rep-range comparison p-value** | Welch's two-sample t-test on est. 1RM, low-rep (<=6) vs. high-rep (>=8) sets | **Observational, not randomized** - rep range is confounded with training time, so significance shows association, not causation. The Epley formula also tends to inflate est. 1RM at higher reps, which biases this comparison toward high-rep sets |
 | **Session-over-session % change / rolling avg / rank** | SQL window functions (`LAG`, `AVG() OVER (ROWS BETWEEN ...)`, `RANK`) over per-session volume | Rolling average window (3 sessions) is fixed, not adaptive to training frequency |
 
 ## Running it locally
 
+Tested with Python 3.13.
+
 ```bash
 pip install -r requirements.txt
-python seed_data.py    # generates ~3 months of sample data
 streamlit run app.py
+```
+
+The repo includes `workouts.db` with the sample data, so the app works right away (the
+live demo uses the same file). To regenerate the sample data, delete `workouts.db` first,
+then run `python seed_data.py`. Running it on the existing file would add a second copy
+of every workout.
+
+Run the tests:
+
+```bash
+python -m unittest -v
 ```
 
 ## Project structure
 
 ```
-workout_tracker/
-├── schema.sql       # SQL table definitions
-├── db.py            # database access layer (all raw SQL lives here)
-├── analytics.py      # pandas/numpy analysis functions
-├── seed_data.py      # generates realistic sample data
-├── app.py            # Streamlit dashboard
+WRKOUTAHOLIC/
+├── app.py               # Streamlit dashboard (six tabs)
+├── db.py                # database access layer (all raw SQL lives here)
+├── schema.sql           # SQL table definitions
+├── analytics.py         # pandas/numpy analysis functions
+├── inference.py         # hypothesis tests: trend significance, rep-range comparison
+├── recommender.py       # greedy heapq next-workout recommender
+├── seed_data.py         # generates realistic sample data
+├── workouts.db          # SQLite database with the sample data
+├── test_inference.py    # unit tests
+├── test_recommender.py  # unit tests
+├── docs/                # README screenshots
+├── .streamlit/          # app theme
 └── requirements.txt
 ```
 
@@ -83,4 +128,3 @@ workout_tracker/
 
 - Export analytics summaries to CSV/Excel for a "weekly report" use case
 - Add a REST API layer (FastAPI) in front of the database
-- Deploy the dashboard publicly via Streamlit Community Cloud
