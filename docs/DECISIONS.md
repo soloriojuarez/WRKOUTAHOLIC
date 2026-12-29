@@ -53,6 +53,11 @@ Reason: one table needs no relationships, so the filter reaches everything. `vw_
 **Keep secrets in `.env`.** Only the blank `.env.example` is tracked.
 Limit: the scripts use one login. A production setup would give Power BI a separate read-only account.
 
+**Compare with GitHub before starting work.**
+Problem: this branch began from an old local `main`, so its README conflicted with newer edits on GitHub.
+Fix: merge the newer `main`, keep its README, and add only the Azure and Power BI parts.
+Lesson: run `git fetch` and compare with `origin/main` before creating a branch.
+
 **AI assistance.** Claude wrote the Azure scripts and these documents at the project owner's direction.
 
 ## 2026-09-21: Pin Streamlit to 1.50.0 (commit `a25c6f5`)

@@ -8,7 +8,7 @@ Last checked against the code: 2026-12-28.
 |---|---|
 | SQLite database, analytics, recommender, statistics | **Verified** 2026-12-28: 11 unit tests pass, and the functions were run on the real data |
 | Streamlit screens (`app.py`) | **Verified** 2026-12-28 with Streamlit's test runner: all six tabs load without errors. Appearance not checked in a browser |
-| Public deployment | A commit from 2026-09-21 describes one. Not rechecked |
+| [Live demo](https://wrkoutaholic.streamlit.app) | **Verified** 2026-12-28: it woke from sleep and the app loaded. It uses SQLite, not Azure |
 | Azure SQL copy (`azure/`) | **Verified** 2026-12-28 on Azure SQL Database: every row and all four query results match SQLite |
 | Power BI report | **Verified** 2026-12-28: the total, the per-exercise rows on screen and the Deadlift filter match SQLite |
 
