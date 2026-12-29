@@ -4,13 +4,17 @@ Unit tests for the statistical inference layer, against an isolated
 temporary SQLite DB (same pattern as test_recommender.py). Uses fixed,
 hand-picked data (verified independently against scipy.stats before being
 hardcoded here) rather than randomized data, so significance outcomes are
-deterministic instead of occasionally flaky.
+deterministic instead of occasionally flaky. TrendTestCase simulates many
+lifts from a fixed seed, so it is deterministic too.
 
 Run with: python3 -m unittest test_inference.py -v
 """
 
 import unittest
 from datetime import date, timedelta
+
+import numpy as np
+from scipy import stats
 
 import db
 import inference
@@ -89,6 +93,66 @@ class InferenceTestCase(unittest.TestCase):
         result = inference.rep_range_comparison("Bench Press")
         self.assertFalse(result["significant"])
         self.assertGreaterEqual(result["p_value"], 0.05)
+
+
+class TrendTestCase(unittest.TestCase):
+    """The trend test on simulated lifts, where the right answer is known."""
+
+    LIFTERS, LIFTS, SESSIONS = 40, 15, 14
+
+    def _simulate(self, gain, share=0.3):
+        """Lifts that gain `gain` per session, where `share` of the randomness carries over."""
+        rng = np.random.default_rng(0)
+        size = (self.LIFTERS, self.LIFTS, self.SESSIONS)
+        lasting = np.cumsum(rng.normal(size=size), axis=2) * np.sqrt(share)
+        one_day = rng.normal(size=size) * np.sqrt(1 - share)
+        return 100 + gain * np.arange(self.SESSIONS) + lasting + one_day
+
+    def _flagged(self, lifters):
+        """Share of lifts called significant by (ordinary regression, this app)."""
+        ordinary = ours = 0
+        for lifts in lifters:
+            share = inference.carry_over_share(lifts)
+            for values in lifts:
+                ordinary += stats.linregress(range(len(values)), values).pvalue < 0.05
+                ours += inference.trend_test(values, share)["p_value"] < 0.05
+        total = self.LIFTERS * self.LIFTS
+        return ordinary / total, ours / total
+
+    def test_no_carry_over_matches_ordinary_regression(self):
+        """The new error bar only differs because of carry-over. Without any,
+        the result must be the textbook one."""
+        values = self._simulate(gain=0.5)[0, 0]
+        ours = inference.trend_test(values, share=0.0)
+        textbook = stats.linregress(range(len(values)), values)
+        self.assertAlmostEqual(ours["slope"], textbook.slope)
+        self.assertAlmostEqual(ours["p_value"], textbook.pvalue)
+
+    def test_rarely_reports_a_trend_that_is_not_there(self):
+        """The original bug: ordinary regression raises far too many false alarms."""
+        ordinary, ours = self._flagged(self._simulate(gain=0))
+        self.assertGreater(ordinary, 0.25)
+        self.assertLessEqual(ours, 0.05)
+
+    def test_still_finds_a_strong_trend(self):
+        _, ours = self._flagged(self._simulate(gain=1))
+        self.assertGreater(ours, 0.80)
+
+    def test_carry_over_widens_the_range_but_keeps_the_slope(self):
+        values = self._simulate(gain=0.5)[0, 0]
+        without, with_carry_over = (inference.trend_test(values, share) for share in (0.0, 0.8))
+        self.assertAlmostEqual(without["slope"], with_carry_over["slope"])
+        self.assertLess(with_carry_over["ci_low"], without["ci_low"])
+        self.assertGreater(with_carry_over["ci_high"], without["ci_high"])
+
+    def test_assumes_full_carry_over_when_there_is_no_data(self):
+        self.assertEqual(inference.carry_over_share([]), 1.0)
+        self.assertEqual(inference.carry_over_share([[100, 105]]), 1.0)
+
+    def test_a_lift_that_never_changes_is_not_a_trend(self):
+        """Bodyweight lifts logged at 0 lbs have an estimated 1RM of 0 every session."""
+        result = inference.trend_test([0.0] * 6, share=1.0)
+        self.assertEqual((result["slope"], result["p_value"]), (0.0, 1.0))
 
 
 if __name__ == "__main__":

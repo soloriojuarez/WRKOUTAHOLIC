@@ -2,6 +2,39 @@
 
 Newest first. "Reason" comes from the code, commit messages or a recorded discussion.
 
+## 2026-12-29: Fixes from testing the project like an interviewer
+
+**Correct the trend test's error bar.**
+Problem: the app and README called the Bench Press trend significant, but the sample data has no real trend. On simulated lifts with no trend, the test gave a false alarm 39% of the time. It should be about 5%.
+Cause: ordinary regression assumes sessions are independent. Strength carries over from one to the next.
+Fix: keep the same slope and widen its error bar for carry-over, estimated from all lifts together.
+Trade-off: it misses more real gains. It finds 56% of real gains of 3 lbs per session.
+
+Options compared by simulation:
+
+| Option | Result |
+|---|---|
+| Average over every possible amount of carry-over, one lift at a time | False alarms reached 15% when carry-over was strong |
+| Use the single best-fitting amount, one lift at a time | False alarms reached 21% |
+| Use all lifts together and a new slope estimate | Valid, and finds about 3 points more real gains, but the slope no longer matches the Analytics tab |
+| **Use all lifts together and keep the ordinary slope** | Chosen. Valid, and the simplest to explain |
+
+**One workout per date.**
+Problem: each Log Set click created a new workout and saved it as set 1.
+Fix: find or create the day's workout and save the set in one transaction, so a failure leaves nothing half-saved. The transaction locks the database before reading. Without that lock, 8 simulated people logging at once broke the numbering in 15 of 15 trials; with it, 0 of 15.
+Trade-off: two sessions on the same day are combined.
+
+**Add a covering index on `sets`.**
+Reason: the analytics queries were scanning the whole table. At 1,000,000 generated sets the slowest dropped from 842 ms to 212 ms.
+Alternative: an index on only `exercise_id, workout_id` was smaller (41 MB against 51 MB), but average volume took twice as long.
+Trade-off: the database is larger, and every new set also updates the index.
+
+**Give every chart its own key.**
+Problem: logging a new exercise at 0 lbs made two charts identical, and Streamlit stopped with a duplicate ID error. The new app test found this.
+
+**Use one generator for the sample data and the simulations.**
+Reason: checking the trend test against a copy of the generator could drift from the real one. The sample data is unchanged.
+
 ## 2026-12-28: Azure SQL and Power BI
 
 **Use a personal Azure account.**

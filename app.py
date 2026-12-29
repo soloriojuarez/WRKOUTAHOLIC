@@ -106,10 +106,9 @@ with tab_log:
             reps = st.number_input("Reps", min_value=1, step=1, value=8)
 
         if st.button("Log Set", type="primary"):
-            workout_id = db.add_workout(workout_date.isoformat())
             exercise_id = [e[0] for e in exercises if e[1] == selected_exercise][0]
-            db.log_set(workout_id, exercise_id, 1, weight, int(reps))
-            st.success(f"Logged {weight} lbs x {reps} reps for {selected_exercise}")
+            set_number = db.log_set_on_date(workout_date.isoformat(), exercise_id, weight, int(reps))
+            st.success(f"Logged {selected_exercise} set {set_number}: {weight} lbs x {reps} reps")
 
 # ---------------- HISTORY ----------------
 with tab_history:
@@ -168,7 +167,7 @@ with tab_analytics:
                     mode="lines+markers", line=dict(color="#C2410C")
                 ))
                 fig.update_layout(height=320, margin=dict(l=20, r=20, t=20, b=20))
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, key="chart_1rm")
             else:
                 st.info("No data yet for this exercise.")
 
@@ -181,7 +180,7 @@ with tab_analytics:
                     mode="lines+markers", line=dict(color="#C2410C")
                 ))
                 fig.update_layout(height=320, margin=dict(l=20, r=20, t=20, b=20))
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, key="chart_volume")
             else:
                 st.info("No data yet for this exercise.")
 
@@ -204,6 +203,10 @@ with tab_analytics:
 
         if trend["slope"] is not None:
             st.write(trend["message"])
+            check = inference.trend_significance(selected)
+            if trend["direction"] != "flat" and check["significant"] is not None:
+                verdict = "is unlikely to be chance" if check["significant"] else "could easily be chance"
+                st.caption(f"This {verdict} (p = {check['p_value']:.3f}). The Stats Lab tab has the full test.")
         if is_plateaued:
             st.warning(f"No new PR in your last several {selected} sessions — consider a deload, a rep-range change, or a form check.")
 
@@ -217,7 +220,7 @@ with tab_analytics:
             )])
             fig.update_layout(height=320, margin=dict(l=20, r=20, t=20, b=20),
                                yaxis_title="Total Volume (lbs)")
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, key="chart_muscle_balance")
             st.dataframe(balance_df.rename(columns={
                 "muscle_group": "Muscle Group", "volume": "Total Volume", "pct_of_total": "% of Total"
             }), use_container_width=True)
@@ -248,7 +251,7 @@ with tab_recommend:
             marker_color="#C2410C"
         )])
         fig.update_layout(height=280, margin=dict(l=20, r=20, t=20, b=20))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True, key="chart_deficits")
 
         picks = recommender.recommend_next_workout(session_size=session_size)
         if not picks:
@@ -301,9 +304,10 @@ with tab_stats:
         st.divider()
         st.markdown("### Is the progressive-overload trend statistically significant?")
         st.caption(
-            "The Analytics tab reports a regression slope as a point estimate. This runs "
-            "the same regression via `scipy.stats.linregress` to get a p-value and a 95% "
-            "confidence interval, so 'trending up' becomes a testable claim, not just a sign."
+            "The Analytics tab fits a straight line. This asks whether that slope is more than "
+            "chance. Strength carries over from one session to the next, so a lift that is only "
+            "wandering can look like steady progress. An ordinary regression p-value ignores "
+            "that and gives false alarms, so this test widens the error bar to allow for it."
         )
         trend_stats = inference.trend_significance(selected)
         if trend_stats["significant"] is None:
@@ -312,7 +316,8 @@ with tab_stats:
             c1, c2, c3 = st.columns(3)
             c1.metric("Slope (est. 1RM / session)", f"{trend_stats['slope']:+.2f} lbs")
             c2.metric("p-value", f"{trend_stats['p_value']:.4f}")
-            c3.metric("R²", f"{trend_stats['r_squared']:.3f}")
+            c3.metric("95% range (lbs / session)",
+                       f"{trend_stats['ci_low']:+.2f} to {trend_stats['ci_high']:+.2f}")
             if trend_stats["significant"]:
                 st.success(trend_stats["message"])
             else:

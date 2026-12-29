@@ -16,22 +16,45 @@ you see a "Zzzz" page, click *Yes, get this app back up!* and give it about 30 s
   moving average (`ROWS BETWEEN`) computed natively in SQLite, not pandas
 - **Cloud and BI:** data migrated to Azure SQL Database, checked row by row against SQLite,
   and reported in Power BI
-- **Statistics:** OLS trend on estimated 1RM with a p-value and 95% confidence interval,
-  plus a Welch's t-test across rep ranges, explicitly labeled as observational
+- **Statistics:** a trend test that allows for strength carrying over between sessions.
+  Simulation showed an ordinary regression gave false alarms 39% of the time; this one
+  gives about 1%. Plus a Welch's t-test across rep ranges, labeled as observational
+- **Performance:** a covering index makes the analytics queries 2-4x faster on 1,000,000
+  generated sets, with identical results
 - **Algorithm:** a greedy priority-queue (`heapq`) recommender that schedules the most
   under-trained muscle group first
 - **Documentation:** a metrics dictionary giving the definition and limitations of every
   derived number
-- **Tested:** 11 unit tests covering the recommender and the statistical inference
+- **Tested:** 26 tests, including one that clicks through the running app
 
 ## Results on the sample data
 
 The demo ships with 3 months of generated training data (52 sessions, 729 sets,
-16 exercises). For example, Bench Press estimated 1RM climbs **+1.92 lbs per session
-(p = 0.014, 95% CI +0.50 to +3.33)**, a statistically significant upward trend, while
-Barbell Row trends down (p = 0.006) and gets a plateau flag with a deload suggestion.
+16 exercises). The generator has no real upward trend built in, so a trustworthy trend
+test should stay quiet.
 
-![Stats Lab: regression slope, p-value, and 95% confidence interval for the Bench Press trend](docs/stats-lab.png)
+**The first version of this app didn't.** It used an ordinary regression and called 6 of
+15 lifts significant, including Bench Press (+1.92 lbs per session, p = 0.014).
+
+The problem was an assumption. A regression p-value treats every session as independent,
+but strength carries over from one session to the next, so a lift that is only wandering
+can look like steady progress. Simulated lifters, where the right answer is known, show
+how much that matters:
+
+| Simulated lifts | Ordinary regression says "trend" | This app says "trend" |
+|---|---|---|
+| No real trend (false alarms) | 39% | 1% |
+| Real gain of 3 lbs per session | 96% | 56% |
+| Real gain of 4 lbs per session | 99% | 78% |
+
+That 1% is for lifters like the sample data. Across weaker and stronger carry-over, the
+app's false alarms stayed between 0.4% and 5.0%.
+
+The app now flags 0 of 15 lifts. Bench Press keeps its +1.92 slope, but the honest 95%
+range is -2.08 to +5.91. The trade-off is that a stricter test misses more real gains, so
+a lift needs a bigger change or more sessions to count.
+
+![Stats Lab: slope, p-value, and 95% range for the Bench Press trend, reported as not statistically significant](docs/stats-lab.png)
 
 ## Why this project
 
@@ -46,30 +69,30 @@ database.
 | Database | SQLite | Relational schema: `exercises`, `workouts`, `sets` with foreign keys |
 | Data access | Python (`sqlite3`) | Parameterized queries, multi-table JOINs |
 | Analysis | Pandas / NumPy | Aggregation, estimated 1RM (Epley formula), linear regression trend detection |
-| Statistical inference | SciPy | Hypothesis testing (Welch's t-test), regression p-values/confidence intervals |
+| Statistical inference | SciPy | Trend test with carry-over between sessions, Welch's t-test, confidence intervals |
 | Dashboard | Streamlit | Interactive web UI, no separate frontend framework needed |
 | Charts | Plotly | Interactive line/bar charts |
 | Cloud copy | Azure SQL Database, `pyodbc` | Migrated copy of the data for reporting |
 | Reporting | Power BI | One-page report built from Azure SQL views |
-| Testing | `unittest` | 11 tests for the recommender and inference modules |
+| Testing | `unittest` | 26 tests: the running app, set logging, statistics, recommender, sample data |
 
 ## Features
 
-- **Log workouts** against a real exercise catalog
+- **Log workouts** against a real exercise catalog; sets logged on the same day form one workout
 - **History view** via a full SQL JOIN across all three tables
 - **Analytics tab**, including:
   - Estimated 1-rep-max trend per exercise (Epley formula)
   - Total training volume per session
   - Automatic **plateau detection** (no PR in last N sessions)
-  - **Progressive overload trend** via NumPy linear regression, not just a chart to eyeball
+  - **Progressive overload trend** via NumPy linear regression, with a note on whether it could be chance
   - **Muscle group volume balance** over the trailing 30 days, to flag training imbalances
 - **Next Workout** tab: a greedy priority-queue algorithm (`heapq`) recommends the next
   session's exercises by always correcting the most under-trained muscle group first
 - **Stats Lab** tab:
   - SQL window functions (`LAG`, `RANK`, moving average via `ROWS BETWEEN`) computed
     natively in SQLite, not pandas
-  - Hypothesis testing: is the progressive-overload trend statistically significant
-    (p-value + 95% CI via `scipy.stats.linregress`), and does rep range make a real
+  - Hypothesis testing: is the progressive-overload trend more than chance (p-value and
+    95% range, allowing for carry-over between sessions), and does rep range make a real
     difference to estimated 1RM (Welch's t-test) - explicitly flagged as an
     observational comparison, not a randomized experiment
 
@@ -100,8 +123,8 @@ documentation a data team expects alongside the numbers themselves.
 |---|---|---|
 | **Estimated 1RM** | Epley formula: `weight * (1 + reps / 30)` | Accuracy degrades above ~10-12 reps, where all 1RM formulas diverge from measured maxes |
 | **Volume** | `weight x reps`, summed across all sets in a session | Doesn't account for exercise difficulty/leverage - 100 lbs on a Squat isn't equivalent effort to 100 lbs on a Landmine Press |
-| **Progressive overload trend (slope)** | OLS regression slope of best-set est. 1RM vs. session index | A point estimate only - see "trend significance" below for whether it's distinguishable from noise |
-| **Trend significance** | p-value and 95% CI on the regression slope (`scipy.stats.linregress`) | Assumes independent, identically distributed residuals; small-N sessions widen the CI a lot |
+| **Progressive overload trend (slope)** | OLS regression slope of best-set est. 1RM vs. session index | Describes the data only - see "trend significance" below for whether it's distinguishable from noise |
+| **Trend significance** | p-value and 95% CI on the same slope, with an error bar that allows for randomness carrying over between sessions. How much carries over is estimated from all lifts together, and unclear data is assumed to carry over more | Cautious by design, so it misses modest real gains over a few months. Assumes every lift carries over by a similar amount. Each lift is tested on its own, so checking 15 of them can still turn up an occasional false alarm |
 | **Plateau flag** | True if no new best-set PR in the last 4 sessions | Fixed lookback window (4) isn't tuned per exercise or training experience level |
 | **Muscle group deficit** | `target% - actual%`, where target is an equal share across every muscle group in the catalog | Equal-share is a simplifying assumption - real programming often intentionally weights legs/back higher than arms |
 | **Rep-range comparison p-value** | Welch's two-sample t-test on est. 1RM, low-rep (<=6) vs. high-rep (>=8) sets | **Observational, not randomized** - rep range is confounded with training time, so significance shows association, not causation. The Epley formula also tends to inflate est. 1RM at higher reps, which biases this comparison toward high-rep sets |
@@ -127,6 +150,13 @@ Run the tests:
 python -m unittest -v
 ```
 
+Reproduce the numbers in this README (each takes under a minute):
+
+```bash
+python validation/trend_false_alarms.py   # how often the trend test is wrong
+python validation/query_speed.py          # query times with and without the index
+```
+
 ### Optional: copy the data to Azure SQL
 
 The app does not need this. It requires your own Azure SQL database and
@@ -146,14 +176,14 @@ python azure/compare.py
 WRKOUTAHOLIC/
 ├── app.py               # Streamlit dashboard (six tabs)
 ├── db.py                # database access layer (all raw SQL lives here)
-├── schema.sql           # SQL table definitions
+├── schema.sql           # SQL table and index definitions
 ├── analytics.py         # pandas/numpy analysis functions
-├── inference.py         # hypothesis tests: trend significance, rep-range comparison
+├── inference.py         # hypothesis tests: trend with carry-over, rep-range comparison
 ├── recommender.py       # greedy heapq next-workout recommender
 ├── seed_data.py         # generates realistic sample data
 ├── workouts.db          # SQLite database with the sample data
-├── test_inference.py    # unit tests
-├── test_recommender.py  # unit tests
+├── test_*.py            # tests: app, database, inference, recommender, sample data
+├── validation/          # scripts that check the trend test and the query speed
 ├── azure/               # Azure SQL schema, migration, queries, checks
 ├── docs/                # architecture, code guide, decisions, screenshots
 ├── .streamlit/          # app theme

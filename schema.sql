@@ -26,3 +26,9 @@ CREATE TABLE IF NOT EXISTS sets (
     FOREIGN KEY (workout_id) REFERENCES workouts (id),
     FOREIGN KEY (exercise_id) REFERENCES exercises (id)
 );
+
+-- The analytics queries look sets up by exercise and then group them by workout.
+-- Including weight and reps lets SQLite answer from the index alone, without
+-- going back to the table. validation/query_speed.py measures the difference.
+CREATE INDEX IF NOT EXISTS idx_sets_exercise_workout
+    ON sets (exercise_id, workout_id, weight, reps);

@@ -43,6 +43,18 @@ def best_set_over_time(exercise_name: str) -> pd.DataFrame:
     return df.groupby("workout_date", as_index=False)["est_1rm"].max()
 
 
+def best_set_history_by_exercise() -> dict:
+    """The best_set_over_time series for every exercise, from a single query.
+    Maps exercise name -> best estimated 1RM per session, oldest first."""
+    rows = get_all_sets_with_details()
+    df = _sets_to_df(rows, ["workout_date", "exercise", "muscle_group", "set_number", "weight", "reps"])
+    if df.empty:
+        return {}
+    df["est_1rm"] = [estimated_1rm(w, r) for w, r in zip(df["weight"], df["reps"])]
+    best = df.groupby(["exercise", "workout_date"])["est_1rm"].max()
+    return {name: series.to_numpy() for name, series in best.groupby(level="exercise")}
+
+
 def volume_over_time(exercise_name: str) -> pd.DataFrame:
     """Total volume (weight x reps, summed across sets) per session."""
     df = exercise_history_df(exercise_name)
@@ -56,23 +68,29 @@ def progressive_overload_trend(exercise_name: str) -> dict:
     """
     Fits a linear trend line to best-set-per-session using numpy.polyfit.
     Returns the slope (lbs of est. 1RM gained per session) and a plain-English read.
+    This only describes the data. inference.trend_significance tests whether the
+    slope is more than chance.
     """
     df = best_set_over_time(exercise_name)
     if len(df) < 3:
-        return {"slope": None, "message": "Not enough sessions yet to detect a trend."}
+        return {"slope": None, "direction": None,
+                "message": "Not enough sessions yet to detect a trend."}
 
     x = np.arange(len(df))
     y = df["est_1rm"].values
     slope, intercept = np.polyfit(x, y, 1)
 
     if slope > 0.5:
+        direction = "up"
         message = f"Trending up: est. 1RM is climbing ~{slope:.1f} lbs per session."
     elif slope < -0.5:
+        direction = "down"
         message = f"Trending down: est. 1RM has dropped ~{abs(slope):.1f} lbs per session."
     else:
+        direction = "flat"
         message = "Flat: strength has plateaued over recent sessions."
 
-    return {"slope": round(float(slope), 2), "message": message}
+    return {"slope": round(float(slope), 2), "direction": direction, "message": message}
 
 
 def detect_plateau(exercise_name: str, lookback_sessions: int = 4) -> bool:

@@ -55,6 +55,37 @@ def log_set(workout_id: int, exercise_id: int, set_number: int, weight: float, r
         conn.commit()
 
 
+def log_set_on_date(workout_date: str, exercise_id: int, weight: float, reps: int) -> int:
+    """
+    Adds a set to that day's workout and returns its set number (1, 2, 3...).
+    The first set of the day creates the workout.
+
+    It is all one transaction, so a failed set can't leave an empty workout
+    behind. BEGIN IMMEDIATE takes the write lock before reading, so two people
+    logging at the same moment can't both create the day's workout.
+    """
+    with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        workout_id = conn.execute(
+            "SELECT MIN(id) FROM workouts WHERE workout_date = ?", (workout_date,)
+        ).fetchone()[0]
+        if workout_id is None:
+            workout_id = conn.execute(
+                "INSERT INTO workouts (workout_date) VALUES (?)", (workout_date,)
+            ).lastrowid
+        set_number = conn.execute(
+            """SELECT COALESCE(MAX(set_number), 0) + 1 FROM sets
+               WHERE workout_id = ? AND exercise_id = ?""",
+            (workout_id, exercise_id),
+        ).fetchone()[0]
+        conn.execute(
+            """INSERT INTO sets (workout_id, exercise_id, set_number, weight, reps)
+               VALUES (?, ?, ?, ?, ?)""",
+            (workout_id, exercise_id, set_number, weight, reps),
+        )
+        return set_number
+
+
 def get_all_exercises():
     with get_connection() as conn:
         return conn.execute(

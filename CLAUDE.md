@@ -18,5 +18,7 @@
 ## Checks
 
 ```bash
-python3 -m unittest test_recommender test_inference
+python3 -m unittest
+python3 validation/trend_false_alarms.py   # after changing inference.py
+python3 validation/query_speed.py          # after changing schema.sql or a query
 ```
