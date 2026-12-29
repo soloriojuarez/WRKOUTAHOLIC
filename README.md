@@ -86,7 +86,8 @@ reporting.
 - Two of the four queries needed a `GROUP BY` change to run on Azure SQL
 - Power BI reads SQL views, so the joins and window functions stay in SQL
 
-The report is private, so it is shown here as a screenshot. More detail:
+**[Download the report as a PDF](docs/powerbi-report.pdf)**. The interactive version is
+private, and its table scrolls to show all 15 trained exercises. More detail:
 [architecture](docs/ARCHITECTURE.md), [code guide](docs/CODE_GUIDE.md),
 [decisions](docs/DECISIONS.md).
 
