@@ -3,3 +3,10 @@ __pycache__/
 .DS_Store
 .claude/
 pip install -r requirements.py
+
+# Secrets and local environments
+.env
+.venv/
+
+# Personal study notes (this repo is public)
+docs/private/

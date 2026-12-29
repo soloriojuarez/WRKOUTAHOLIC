@@ -23,6 +23,8 @@ mainstream apps don't cover.
 | Dashboard | Streamlit | Interactive web UI, no separate frontend framework needed |
 | Charts | Plotly | Interactive line/bar charts |
 | Statistical inference | SciPy | Hypothesis testing (Welch's t-test), regression p-values/confidence intervals |
+| Cloud copy | Azure SQL Database, `pyodbc` | Migrated copy of the data for reporting, checked against SQLite |
+| Reporting | Power BI | One-page report built from Azure SQL views |
 
 ## Features
 
@@ -43,6 +45,31 @@ mainstream apps don't cover.
     (p-value + 95% CI via `scipy.stats.linregress`), and does rep range make a real
     difference to estimated 1RM (Welch's t-test) - explicitly flagged as an
     observational comparison, not a randomized experiment
+
+## Azure SQL and Power BI
+
+The app runs on SQLite. A separate copy of the data lives in Azure SQL Database for reporting.
+
+![Power BI report showing volume over time, volume by muscle group, and last trained date by exercise](docs/images/powerbi-report.png)
+
+- `azure/migrate.py` copies all three tables in one transaction and keeps the original ids.
+- `azure/compare.py` checks every row and four query results against SQLite. All matched on 2026-12-28.
+- Two of the four queries needed a `GROUP BY` change to run on Azure SQL.
+- Power BI reads two SQL views, so the joins and window functions stay in SQL.
+
+The workout history is generated sample data. The report is private, so it is shown here as a screenshot.
+
+To run it against your own Azure SQL database, install [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server), then:
+
+```bash
+pip install -r azure/requirements.txt
+cp .env.example .env          # then fill in your own values
+python azure/migrate.py       # preview only
+python azure/migrate.py --run
+python azure/compare.py
+```
+
+More detail: [architecture](docs/ARCHITECTURE.md), [code guide](docs/CODE_GUIDE.md), [decisions](docs/DECISIONS.md).
 
 ## Metrics dictionary
 
@@ -75,8 +102,13 @@ workout_tracker/
 ├── schema.sql       # SQL table definitions
 ├── db.py            # database access layer (all raw SQL lives here)
 ├── analytics.py      # pandas/numpy analysis functions
+├── inference.py      # p-values and confidence intervals
+├── recommender.py    # next-workout recommendations
 ├── seed_data.py      # generates realistic sample data
 ├── app.py            # Streamlit dashboard
+├── test_*.py         # unit tests
+├── azure/            # Azure SQL schema, migration, queries, checks
+├── docs/             # architecture, code guide, decisions
 └── requirements.txt
 ```
 
@@ -84,4 +116,3 @@ workout_tracker/
 
 - Export analytics summaries to CSV/Excel for a "weekly report" use case
 - Add a REST API layer (FastAPI) in front of the database
-- Deploy the dashboard publicly via Streamlit Community Cloud
