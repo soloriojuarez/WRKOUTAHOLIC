@@ -14,6 +14,8 @@ you see a "Zzzz" page, click *Yes, get this app back up!* and give it about 30 s
 
 - **SQL:** 3-table relational schema with foreign keys; `LAG`, `RANK`, and a 3-session
   moving average (`ROWS BETWEEN`) computed natively in SQLite, not pandas
+- **Cloud and BI:** data migrated to Azure SQL Database, checked row by row against SQLite,
+  and reported in Power BI
 - **Statistics:** OLS trend on estimated 1RM with a p-value and 95% confidence interval,
   plus a Welch's t-test across rep ranges, explicitly labeled as observational
 - **Algorithm:** a greedy priority-queue (`heapq`) recommender that schedules the most
@@ -47,6 +49,8 @@ database.
 | Statistical inference | SciPy | Hypothesis testing (Welch's t-test), regression p-values/confidence intervals |
 | Dashboard | Streamlit | Interactive web UI, no separate frontend framework needed |
 | Charts | Plotly | Interactive line/bar charts |
+| Cloud copy | Azure SQL Database, `pyodbc` | Migrated copy of the data for reporting |
+| Reporting | Power BI | One-page report built from Azure SQL views |
 | Testing | `unittest` | 11 tests for the recommender and inference modules |
 
 ## Features
@@ -68,6 +72,23 @@ database.
     (p-value + 95% CI via `scipy.stats.linregress`), and does rep range make a real
     difference to estimated 1RM (Welch's t-test) - explicitly flagged as an
     observational comparison, not a randomized experiment
+
+## Azure SQL and Power BI
+
+The app runs on SQLite. A separate copy of the data lives in Azure SQL Database for
+reporting.
+
+![Power BI report: volume over time, volume by muscle group, and last trained date by exercise](docs/images/powerbi-report.png)
+
+- `azure/migrate.py` copies all three tables in one transaction and keeps the original ids
+- `azure/compare.py` checks every row and four query results against SQLite; all matched
+  on 2026-12-28
+- Two of the four queries needed a `GROUP BY` change to run on Azure SQL
+- Power BI reads SQL views, so the joins and window functions stay in SQL
+
+The report is private, so it is shown here as a screenshot. More detail:
+[architecture](docs/ARCHITECTURE.md), [code guide](docs/CODE_GUIDE.md),
+[decisions](docs/DECISIONS.md).
 
 ## Metrics dictionary
 
@@ -105,6 +126,19 @@ Run the tests:
 python -m unittest -v
 ```
 
+### Optional: copy the data to Azure SQL
+
+The app does not need this. It requires your own Azure SQL database and
+[ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server).
+
+```bash
+pip install -r azure/requirements.txt
+cp .env.example .env          # then fill in your own values
+python azure/migrate.py       # preview only
+python azure/migrate.py --run
+python azure/compare.py
+```
+
 ## Project structure
 
 ```
@@ -119,7 +153,8 @@ WRKOUTAHOLIC/
 ├── workouts.db          # SQLite database with the sample data
 ├── test_inference.py    # unit tests
 ├── test_recommender.py  # unit tests
-├── docs/                # README screenshots
+├── azure/               # Azure SQL schema, migration, queries, checks
+├── docs/                # architecture, code guide, decisions, screenshots
 ├── .streamlit/          # app theme
 └── requirements.txt
 ```
