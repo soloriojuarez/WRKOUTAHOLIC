@@ -189,9 +189,9 @@ def get_sets_by_rep_range(exercise_name: str):
 
 def get_exercise_avg_session_volume() -> dict:
     """Map of exercise name -> average total volume (weight x reps, summed
-    per session) across sessions it has appeared in. Used by the recommender
-    to estimate how much one more session of an exercise would help close a
-    muscle-group deficit; exercises with no history simply won't have a key."""
+    per session) across sessions it has appeared in. The recommender attaches
+    it to each pick as est_volume, for information only: it does not affect
+    which exercises are picked. Exercises with no history won't have a key."""
     query = """
         SELECT e.name, AVG(sv.session_volume) AS avg_volume
         FROM exercises e
