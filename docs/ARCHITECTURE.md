@@ -8,8 +8,8 @@ Last checked against the code: 2026-12-29.
 |---|---|
 | SQLite database, analytics, recommender, statistics | **Verified** 2026-12-29: 28 tests pass, and both `validation/` scripts were run |
 | Streamlit screens (`app.py`) | **Verified** 2026-12-29 in a browser, on a copy of the database: logging, Analytics, Next Workout and Stats Lab |
-| [Live demo](https://wrkoutaholic.streamlit.app) | **Verified** 2026-12-28: it woke from sleep and the app loaded. It runs whatever is on `main`, and uses SQLite, not Azure |
-| Safe loading after a code update (`load_helpers`) | **Verified** 2026-12-29 in simulations on a Mac with the live demo's package versions. Not checked on the live site yet |
+| [Live demo](https://wrkoutaholic.streamlit.app) | **Verified** 2026-12-29: all six tabs load. It runs whatever is on `main`, and uses SQLite, not Azure |
+| Safe loading after a code update (`load_helpers`) | **Verified** 2026-12-29 in simulations on a Mac with the live demo's package versions. Published the same day: the live log showed the update and no errors. Reloading a changed helper on the live site is not tested yet, because that update only changed `app.py` |
 | Azure SQL copy (`azure/`) | **Verified** 2026-12-28 on Azure SQL Database: every row and all four query results match SQLite |
 | Power BI report | **Verified** 2026-12-28: the total, the per-exercise rows on screen and the Deadlift filter match SQLite |
 
