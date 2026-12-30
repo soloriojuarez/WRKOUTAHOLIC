@@ -2,6 +2,30 @@
 
 Newest first. "Reason" comes from the code, commit messages or a recorded discussion.
 
+## 2026-12-29: Keep helper files in step with app.py
+
+**Load the helpers through `load_helpers` instead of normal imports.**
+Problem: the live demo showed a KeyError after a code update. Streamlit keeps helper files in memory, and that can go wrong in two ways:
+
+| When the update arrives | What happens | Does a refresh fix it? |
+|---|---|---|
+| Nobody has the page open | The new `app.py` runs with old helpers: `KeyError: 'direction'` | No, only a reboot |
+| Pages are open | Streamlit removes a helper while a page is importing it: `KeyError: 'db'` | Yes |
+
+The second is a known Streamlit bug ([issue 6404](https://github.com/streamlit/streamlit/issues/6404)).
+Fix: a lock, a check of when each file last changed, and a retry.
+
+Simulated on a Mac with the live demo's package versions:
+
+| Test | Old code | With the fix |
+|---|---|---|
+| Update with nobody watching | KeyError on every visit (2 updates) | None (6 updates) |
+| Update with 6 pages open | 12 KeyErrors (3 updates) | None (5 updates) |
+
+Alternative: upgrading Streamlit from 1.50.0 to 1.69.0. The error with nobody watching was still there. Streamlit merged its own fix for the other one on 2026-12-21, but the 1.69.0 source does not include it.
+Trade-off: about 30 more lines in `app.py` to work around Streamlit. Once a release includes its fix, the retry may not be needed. The version check still would be.
+Not the cause: waking from sleep. Freshly started servers gave no errors without a code update.
+
 ## 2026-12-29: Fixes from testing the project like an interviewer
 
 **Correct the trend test's error bar.**

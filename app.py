@@ -5,18 +5,57 @@ workout tracker (Log, History, Exercises) plus an Analytics tab that
 replaces the paywalled "Store" tab you'd see in apps like Strong.
 """
 
-import streamlit as st
+import importlib
+import sys
+import threading
+from datetime import date
+from pathlib import Path
+
 import pandas as pd
 import plotly.graph_objects as go
-import db
-import analytics
-import recommender
-import inference
-from datetime import date
+import streamlit as st
 
 ACCENT = "#C2410C"
 
+# Every project file the app imports. Add new ones here, or they can go stale.
+HELPERS = ("db", "analytics", "recommender", "inference")
+
 st.set_page_config(page_title="WRKOUTAHOLIC", layout="wide")
+
+
+@st.cache_resource(show_spinner=False)
+def helper_state():
+    """Shared by every visitor: a lock, and the file versions now in memory."""
+    return {"lock": threading.Lock(), "versions": None}
+
+
+def load_helpers():
+    """
+    Imports the helper files and makes sure they match the ones on disk.
+
+    Streamlit keeps helpers in memory between page loads. After a code update it
+    can leave old ones there, or remove one while a visitor is still importing
+    it. Both show up as a KeyError. So one visitor at a time checks for changed
+    files, reloads them all together, and tries again if one is removed midway.
+    """
+    state = helper_state()
+    folder = Path(__file__).parent
+    with state["lock"]:
+        # A file's version is the time it was last changed.
+        versions = [(folder / f"{name}.py").stat().st_mtime_ns for name in HELPERS]
+        if state["versions"] not in (None, versions):
+            for name in HELPERS:
+                sys.modules.pop(name, None)
+        state["versions"] = versions
+        for attempts_left in (4, 3, 2, 1, 0):
+            try:
+                return [importlib.import_module(name) for name in HELPERS]
+            except KeyError:  # removed mid-import: github.com/streamlit/streamlit/issues/6404
+                if not attempts_left:
+                    raise
+
+
+db, analytics, recommender, inference = load_helpers()
 db.init_db()
 
 st.markdown("""

@@ -25,7 +25,7 @@ you see a "Zzzz" page, click *Yes, get this app back up!* and give it about 30 s
   under-trained muscle group first
 - **Documentation:** a metrics dictionary giving the definition and limitations of every
   derived number
-- **Tested:** 26 tests, including one that clicks through the running app
+- **Tested:** 28 tests, including one that clicks through the running app
 
 ## Results on the sample data
 
@@ -74,7 +74,7 @@ database.
 | Charts | Plotly | Interactive line/bar charts |
 | Cloud copy | Azure SQL Database, `pyodbc` | Migrated copy of the data for reporting |
 | Reporting | Power BI | One-page report built from Azure SQL views |
-| Testing | `unittest` | 26 tests: the running app, set logging, statistics, recommender, sample data |
+| Testing | `unittest` | 28 tests: the running app, set logging, statistics, recommender, sample data |
 
 ## Features
 

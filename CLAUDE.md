@@ -5,6 +5,8 @@
 - Keep the SQLite app working. `db.py`, `app.py` and `workouts.db` do not depend on Azure.
 - Secrets belong only in `.env`. Never commit, print or ask for them in chat.
 - Never commit `resume_work/` or `docs/private/`. The GitHub repo is public.
+- When `app.py` starts using a new project file, add it to `HELPERS` in `app.py`.
+- After publishing to `main`, open the live demo and check that it loads.
 
 ## Keeping the docs accurate
 

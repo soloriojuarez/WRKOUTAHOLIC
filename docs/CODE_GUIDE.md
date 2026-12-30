@@ -63,6 +63,12 @@ The heap work for choosing `k` exercises from `g` groups is about O(k log g). Th
 
 Six tabs: Log Workout, History, Exercises, Analytics, Next Workout, Stats Lab. It creates missing tables on start.
 
+`load_helpers` imports `db`, `analytics`, `recommender` and `inference` in place of normal imports. Streamlit keeps those files in memory between page loads, so after a code update a visitor could get an old copy. It works in three parts:
+
+1. **Lock:** one visitor at a time loads the helpers. `helper_state` keeps the lock where every visitor shares it.
+2. **Version check:** it compares when each file was last changed. If any changed, all four reload together.
+3. **Retry:** if Streamlit removes a helper while it is being imported, it tries again, up to five times.
+
 ## `seed_data.py`: sample data
 
 `generate_sets` produces sessions on Monday, Tuesday, Thursday and Saturday from March to May 2026. `build` saves them. The fixed seed (42) makes the result repeatable.
@@ -71,14 +77,14 @@ The weights average -0.1 lbs per session, so the sample data has no real upward 
 
 ## Tests
 
-26 tests. None of them touch `workouts.db`: they use an in-memory or temporary database.
+28 tests. None of them touch `workouts.db`: they use an in-memory or temporary database.
 
 | File | Tests | What it covers |
 |---|---|---|
 | `test_inference.py` | 12 | Statistics, including simulated lifts where the right answer is known |
 | `test_db.py` | 6 | Logging sets, the all-or-nothing transaction, several people logging at once, and the index |
 | `test_recommender.py` | 5 | The recommender |
-| `test_app.py` | 2 | The real app: clicking Log Set three times, and loading every tab |
+| `test_app.py` | 4 | The real app: clicking Log Set three times, loading every tab, and two kinds of code update |
 | `test_seed_data.py` | 1 | The sample data stays the same |
 
 `test_requeue_prefers_least_recently_trained_within_same_group` checks for no duplicates and that Pull appears. It does not check the order its name describes.
